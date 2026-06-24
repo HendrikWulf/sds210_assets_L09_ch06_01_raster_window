@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Raster Window Extractor</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 850px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        h3 {
+            margin-top: 0;
+            color: #1e293b;
+            text-align: center;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 10px;
+        }
+        .layout {
+            display: flex;
+            gap: 25px;
+            margin-top: 15px;
+            align-items: stretch;
+            flex-wrap: wrap;
+        }
+        .scene-section {
+            flex: 1;
+            min-width: 300px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: #f1f5f9;
+            padding: 15px;
+            border-radius: 8px;
+            border: 2px dashed #cbd5e1;
+        }
+        .section-title {
+            font-weight: bold;
+            color: #475569;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            margin-bottom: 15px;
+        }
+        
+        /* Scene Map */
+        .map-canvas {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 40%, #10b981 60%, #86efac 100%);
+            border: 2px solid #64748b;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .window-box {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.4);
+            border: 2px dashed #ffffff;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6);
+            transition: all 0.1s;
+        }
+        
+        /* Controls & Output */
+        .controls-section {
+            flex: 1.2;
+            min-width: 350px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .slider-group label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #334155;
+        }
+        .slider-group span { color: #2563eb; font-family: monospace; }
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+        }
+
+        /* Code & Memory Box */
+        .code-box {
+            background: #1e293b;
+            color: #f8fafc;
+            padding: 12px;
+            border-radius: 8px;
+            font-family: "Courier New", Courier, monospace;
+            font-size: 0.85rem;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.2);
+            line-height: 1.5;
+        }
+        .code-highlight { color: #4ade80; font-weight: bold; }
+        
+        .memory-box {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            padding: 12px;
+            border-radius: 8px;
+        }
+        .memory-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #475569;
+            margin-bottom: 8px;
+        }
+        .progress-bg {
+            width: 100%;
+            height: 12px;
+            background: #e2e8f0;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: #10b981;
+            width: 10%;
+            transition: all 0.2s;
+        }
+        .progress-fill.warning { background: #f59e0b; }
+        .progress-fill.danger { background: #ef4444; }
+
+        .explanation {
+            margin-top: 15px;
+            padding: 15px;
+            background: #e0f2fe;
+            border-left: 4px solid #0284c7;
+            color: #0369a1;
+            border-radius: 4px;
+            line-height: 1.5;
+            font-size: 0.95rem;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h3>Raster Window Extractor</h3>
+    
+    <div class="layout">
+        <div class="scene-section">
+            <div class="section-title">Sentinel-2 Scene (10,980 x 10,980 px)</div>
+            <div class="map-canvas">
+                <div class="window-box" id="window-box"></div>
+            </div>
+        </div>
+
+        <div class="controls-section">
+            <div class="slider-group">
+                <label>Column Offset (X) <span id="val-col">0</span></label>
+                <input type="range" id="sl-col" min="0" max="10980" value="2500" step="10">
+            </div>
+            <div class="slider-group">
+                <label>Row Offset (Y) <span id="val-row">0</span></label>
+                <input type="range" id="sl-row" min="0" max="10980" value="2500" step="10">
+            </div>
+            <div class="slider-group">
+                <label>Width <span id="val-w">4000</span></label>
+                <input type="range" id="sl-w" min="500" max="10980" value="4000" step="10">
+            </div>
+            <div class="slider-group">
+                <label>Height <span id="val-h">4000</span></label>
+                <input type="range" id="sl-h" min="500" max="10980" value="4000" step="10">
+            </div>
+
+            <div class="code-box">
+                <span style="color:#8b949e"># Extract subset without loading entire file</span><br>
+                subset = src.read(1, window=Window(<br>
+                &nbsp;&nbsp;&nbsp;&nbsp;col_off=<span class="code-highlight" id="code-col">2500</span>, <br>
+                &nbsp;&nbsp;&nbsp;&nbsp;row_off=<span class="code-highlight" id="code-row">2500</span>, <br>
+                &nbsp;&nbsp;&nbsp;&nbsp;width=<span class="code-highlight" id="code-w">4000</span>, <br>
+                &nbsp;&nbsp;&nbsp;&nbsp;height=<span class="code-highlight" id="code-h">4000</span><br>
+                ))
+            </div>
+
+            <div class="memory-box">
+                <div class="memory-header">
+                    <span>RAM Required (single float32 band)</span>
+                    <span id="mem-text">61.0 MB</span>
+                </div>
+                <div class="progress-bg">
+                    <div class="progress-fill" id="mem-bar"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="explanation">
+        <b>Memory Management:</b> A standard 10m Sentinel-2 tile is exactly 10,980 x 10,980 pixels. Reading just one band into a 32-bit float array consumes about 460 MB of RAM (or nearly 2 GB for a 4-band stack!). By passing a <code>Window</code> object to <code>.read()</code>, Rasterio only extracts the exact bounding box of pixels you requested, keeping memory overhead minimal.
+    </div>
+</div>
+
+<script>
+    const slCol = document.getElementById('sl-col');
+    const slRow = document.getElementById('sl-row');
+    const slW = document.getElementById('sl-w');
+    const slH = document.getElementById('sl-h');
+
+    const box = document.getElementById('window-box');
+    const MAX_PIXELS = 10980;
+    const MAX_MB = (MAX_PIXELS * MAX_PIXELS * 4) / 1024 / 1024; // ~459.9 MB
+
+    function update() {
+        let col = parseInt(slCol.value);
+        let row = parseInt(slRow.value);
+        let w = parseInt(slW.value);
+        let h = parseInt(slH.value);
+
+        // Constrain so box doesn't go outside image
+        if (col + w > MAX_PIXELS) {
+            w = MAX_PIXELS - col;
+            slW.value = w;
+        }
+        if (row + h > MAX_PIXELS) {
+            h = MAX_PIXELS - row;
+            slH.value = h;
+        }
+
+        // Update Labels
+        document.getElementById('val-col').innerText = col;
+        document.getElementById('val-row').innerText = row;
+        document.getElementById('val-w').innerText = w;
+        document.getElementById('val-h').innerText = h;
+
+        document.getElementById('code-col').innerText = col;
+        document.getElementById('code-row').innerText = row;
+        document.getElementById('code-w').innerText = w;
+        document.getElementById('code-h').innerText = h;
+
+        // Update visual box (Scale MAX_PIXELS -> 300px)
+        box.style.left = (col / MAX_PIXELS * 300) + 'px';
+        box.style.top = (row / MAX_PIXELS * 300) + 'px';
+        box.style.width = (w / MAX_PIXELS * 300) + 'px';
+        box.style.height = (h / MAX_PIXELS * 300) + 'px';
+
+        // Calculate Memory
+        const mb = (w * h * 4) / 1024 / 1024;
+        const pct = (mb / MAX_MB) * 100;
+        
+        document.getElementById('mem-text').innerText = mb > 1000 ? (mb/1024).toFixed(2) + ' GB' : mb.toFixed(1) + ' MB';
+        
+        const bar = document.getElementById('mem-bar');
+        bar.style.width = pct + '%';
+        
+        // Color coding
+        bar.className = 'progress-fill';
+        if (pct > 60) bar.classList.add('danger');
+        else if (pct > 30) bar.classList.add('warning');
+    }
+
+    [slCol, slRow, slW, slH].forEach(el => el.addEventListener('input', update));
+    update();
+</script>
+
+</body>
+</html>
